@@ -1,0 +1,56 @@
+name: npm-publish
+
+# Publishes this release's npm tarballs through npm's trusted publishing:
+# the job's GitHub OIDC token is the only credential, and each package's
+# trusted publisher on npmjs.com names this repository, this file
+# (npm-publish.yml) and the environment npm. No provenance: it would point at
+# this repository, which holds no source. .github/npm-publish.sh says what
+# it checks and refuses; the first version of a package is published by hand,
+# and a re-run leaves what npm has and publishes the rest.
+#
+# Run by a release being published; re-run, or rehearsed with dry_run, by
+# dispatching it: gh workflow run npm-publish.yml --ref vX.Y.Z -f tag=vX.Y.Z
+# -f dry_run=false.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "vX.Y.Z, the release to publish"
+        required: true
+      dry_run:
+        description: "true to check everything and publish nothing"
+        required: true
+        type: choice
+        options: ["true", "false"]
+
+permissions:
+  contents: read # the release's assets
+  id-token: write # npm trusted publishing
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: npm
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later; pinned, not latest.
+      - run: npm install -g npm@11.21.2
+      - name: Publish
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          DRY_RUN: ${{ github.event_name == 'release' && 'false' || inputs.dry_run }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/npm-publish.sh
