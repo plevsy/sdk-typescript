@@ -44,6 +44,51 @@ export const NPMJS = 'https://registry.npmjs.org'
 const PLEVSY = { name: 'plevsy', email: 'dev@plevsy.com' }
 const ACTIONS = { name: 'GitHub Actions', email: 'npm-oidc-no-reply@github.com' }
 
+// npm's staged publishing (docs.npmjs.com/staged-publishing): staging a
+// package that does not exist yet publishes a placeholder version, public,
+// beside the first real one. @plevsy/sdk and @plevsy/dev have it since their
+// first versions on 2026-11-30, with latest on the real version. It is
+// expected, held to the shape npm gave it, and never the version checked or
+// the latest. It is not unpublished (RELEASING.md).
+export const STAGE = '0.0.0-stage'
+
+// Versions that were published and withdrawn: npm keeps each one's entry in
+// the package's time field, so its history shows it, though it is no longer
+// in versions. Only these are allowed there, on the day they were published;
+// any other version in time and not in versions is refused.
+export const WITHDRAWN = {
+  '@plevsy/sdk': {
+    '0.3.0': {
+      published: '2026-11-29',
+      reason: "published from a tarball path, which wrote the publishing machine's home directory into its record as _resolved and _from; unpublished within ten minutes",
+    },
+  },
+}
+export function stageFindings(doc) {
+  const out = []
+  if (doc?.['dist-tags']?.latest === STAGE) out.push(`dist-tags.latest: ${STAGE}, npm's staging placeholder, is not a release`)
+  const rec = doc?.versions?.[STAGE]
+  if (!rec) return out
+  const name = doc.name
+  const shape = {
+    name: (v) => v === name,
+    version: (v) => v === STAGE,
+    _id: (v) => v === `${name}@${STAGE}`,
+    stub: (v) => v === true,
+    description: (v) => v === 'Temporary package placeholder for staged publishing',
+    maintainers: (v) => isDeepStrictEqual(v, [PLEVSY]),
+    _npmUser: (v) => isDeepStrictEqual(v, PLEVSY),
+    directories: (v) => isDeepStrictEqual(v, {}),
+    dist: (v) => typeof v === 'object' && v !== null && isDeepStrictEqual(Object.keys(v).sort(), ['fileCount', 'integrity', 'shasum', 'signatures', 'tarball', 'unpackedSize']) &&
+      v.tarball === `${NPMJS}/${name}/-/${name.split('/').pop()}-${STAGE}.tgz`,
+  }
+  for (const [k, v] of Object.entries(rec)) {
+    if (!(k in shape)) out.push(`${name}@${STAGE} ${k}: not on the staging placeholder's list (${show(v)})`)
+    else if (!shape[k](v)) out.push(`${name}@${STAGE} ${k}: ${show(v)} is not what npm's staging placeholder holds`)
+  }
+  return out
+}
+
 /** The tarball's package.json and README, its integrity, file count and unpacked size. */
 export function readTarball(bytes) {
   const tar = gunzipSync(bytes)
@@ -112,6 +157,7 @@ export function checkRecord(doc, t, opts) {
   const { name, version } = t.pkg
   const out = []
   const bad = (where, why) => out.push(`${where}: ${why}`)
+  if (version === STAGE) return [`${name}@${version}: npm's staging placeholder is not a release to check`]
   const rec = doc?.versions?.[version]
   if (!rec) return [`${name}@${version}: not in the document`]
   const npmjs = publisher !== 'throwaway'
@@ -183,6 +229,7 @@ export function checkRecord(doc, t, opts) {
   // The package around it, on the public registry: what it repeats from the
   // latest version, and the registry's own fields.
   if (npmjs) {
+    for (const f of stageFindings(doc)) out.push(f)
     const latest = doc['dist-tags']?.latest
     if (latest !== version) bad('dist-tags.latest', `${show(latest)}, not the version checked, ${version}`)
     const top = {
@@ -191,7 +238,8 @@ export function checkRecord(doc, t, opts) {
       _rev: (v) => typeof v === 'string' && /^\d+-[0-9a-f]+$/.test(v),
       'dist-tags': (v) => isDeepStrictEqual(Object.keys(v ?? {}), ['latest']),
       versions: (v) => typeof v === 'object',
-      time: (v) => typeof v === 'object' && v !== null && Object.entries(v).every(([k, d]) => (k === 'created' || k === 'modified' || k in doc.versions) && !Number.isNaN(Date.parse(d))),
+      time: (v) => typeof v === 'object' && v !== null && Object.entries(v).every(([k, d]) =>
+        (k === 'created' || k === 'modified' || k in doc.versions || (typeof d === 'string' && d.startsWith(WITHDRAWN[name]?.[k]?.published ?? '-'))) && !Number.isNaN(Date.parse(d))),
       maintainers: (v) => isDeepStrictEqual(v, [PLEVSY]),
       readme: (v) => typeof v === 'string' && v.trim() === (t.readme ?? '').trim(),
       readmeFilename: (v) => v === t.readmeFilename,

@@ -1,0 +1,49 @@
+{
+  "name": "@plevsy/plevsy",
+  "version": "0.3.1",
+  "description": "Alias of @plevsy/sdk: send every LLM call your application makes to Plevsy.",
+  "license": "Apache-2.0",
+  "author": "Plevsy (https://plevsy.com)",
+  "homepage": "https://plevsy.com",
+  "bugs": {
+    "url": "https://github.com/plevsy/plevsy/issues"
+  },
+  "repository": { "type": "git", "url": "git+https://github.com/plevsy/sdk-typescript.git" },
+  "type": "module",
+  "sideEffects": false,
+  "engines": { "node": ">=20" },
+  "files": ["*.js", "*.cjs", "*.d.ts", "*.d.cts", "README.md", "LICENSE", "NOTICE"],
+  "main": "./index.cjs",
+  "module": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "import": { "types": "./index.d.ts", "default": "./index.js" },
+      "require": { "types": "./index.d.cts", "default": "./index.cjs" }
+    },
+    "./anthropic": {
+      "import": { "types": "./anthropic.d.ts", "default": "./anthropic.js" },
+      "require": { "types": "./anthropic.d.cts", "default": "./anthropic.cjs" }
+    },
+    "./openai": {
+      "import": { "types": "./openai.d.ts", "default": "./openai.js" },
+      "require": { "types": "./openai.d.cts", "default": "./openai.cjs" }
+    },
+    "./google": {
+      "import": { "types": "./google.d.ts", "default": "./google.js" },
+      "require": { "types": "./google.d.cts", "default": "./google.cjs" }
+    },
+    "./git": {
+      "import": { "types": "./git.d.ts", "default": "./git.js" },
+      "require": { "types": "./git.d.cts", "default": "./git.cjs" }
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@plevsy/sdk": "0.3.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": false
+  }
+}

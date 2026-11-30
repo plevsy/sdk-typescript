@@ -25,12 +25,20 @@
 #      path names the machine. npm is read back to have these bytes, and the
 #      record is held to npm-record-check.mjs's closed list. A re-run leaves
 #      what is there and publishes the rest.
+#
+# npm answers a publish before the version can be read: on 2026-11-30 it took
+# one to seven minutes ("Your package is being processed"; run 46487759656 in
+# plevsy/sdk-typescript failed reading it back at once). Step 4 asks every
+# NPM_POLL_SECONDS (15) for up to NPM_POLL_MAX (900) seconds, saying what it
+# waits for, and only then compares.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 
 : "${TAG:?}" "${DRY_RUN:?}" "${REF:?}" "${REPO:?}" "${GH_TOKEN:?}"
 fail() { echo "npm-publish: $*" >&2; exit 1; }
 step() { printf '\n== %s\n' "$*"; }
+poll_every=${NPM_POLL_SECONDS:-15}
+poll_max=${NPM_POLL_MAX:-900}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -98,7 +106,16 @@ for entry in "${publish[@]}"; do
     continue
   fi
   npm publish "$url" --access public --provenance=false
-  [ "$(view "$name@$version" dist.integrity)" = "$(integrity "$file")" ] || fail "$name@$version is not on npm with these bytes after the publish"
+  mine=$(integrity "$file")
+  waited=0
+  while there=$(view "$name@$version" dist.integrity); [ "$there" = E404 ] || [ -z "$there" ]; do
+    [ "$waited" -lt "$poll_max" ] ||
+      fail "$name@$version is not on npm ${poll_max}s after the publish. npm may still be processing it: read npm view $name@$version dist.integrity, and run this again once it answers; a re-run leaves what is there."
+    echo "$name@$version: published; waiting for npm to show it (${waited}s of ${poll_max}s; it took one to seven minutes on 2026-11-30)"
+    sleep "$poll_every"
+    waited=$((waited + poll_every))
+  done
+  [ "$there" = "$mine" ] || fail "$name@$version is on npm as $there after the publish, not this tarball's $mine"
   node "$here/npm-record-check.mjs" --registry "${NPM_REGISTRY:-https://registry.npmjs.org}" --tarball "$file" --from "$url" --publisher github-actions ||
     fail "$name@$version's record on npm holds a field outside the allowed list (above). Nothing more was published."
   echo "$name@$version: published from $url"

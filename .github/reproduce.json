@@ -1,0 +1,14 @@
+{
+  "node": "24.22.3",
+  "npm": "11.21.2",
+  "packages": [
+    {
+      "dir": ".",
+      "name": "@plevsy/sdk"
+    },
+    {
+      "dir": "packages/plevsy",
+      "name": "@plevsy/plevsy"
+    }
+  ]
+}

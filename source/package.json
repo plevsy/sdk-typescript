@@ -1,0 +1,141 @@
+{
+  "name": "@plevsy/sdk",
+  "version": "0.3.1",
+  "description": "Send every LLM call your application makes to Plevsy: tokens, model, cost inputs and attribution. Never the prompt.",
+  "license": "Apache-2.0",
+  "author": "Plevsy (https://plevsy.com)",
+  "homepage": "https://plevsy.com",
+  "bugs": {
+    "url": "https://github.com/plevsy/plevsy/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/plevsy/sdk-typescript.git"
+  },
+  "keywords": [
+    "plevsy",
+    "llm",
+    "cost",
+    "observability",
+    "anthropic",
+    "openai",
+    "gemini",
+    "finops"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "docs/PRIVACY.md",
+    "NOTICE"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./anthropic": {
+      "import": {
+        "types": "./dist/anthropic.d.ts",
+        "default": "./dist/anthropic.js"
+      },
+      "require": {
+        "types": "./dist/anthropic.d.cts",
+        "default": "./dist/anthropic.cjs"
+      }
+    },
+    "./openai": {
+      "import": {
+        "types": "./dist/openai.d.ts",
+        "default": "./dist/openai.js"
+      },
+      "require": {
+        "types": "./dist/openai.d.cts",
+        "default": "./dist/openai.cjs"
+      }
+    },
+    "./google": {
+      "import": {
+        "types": "./dist/google.d.ts",
+        "default": "./dist/google.js"
+      },
+      "require": {
+        "types": "./dist/google.d.cts",
+        "default": "./dist/google.cjs"
+      }
+    },
+    "./git": {
+      "import": {
+        "types": "./dist/git.d.ts",
+        "default": "./dist/git.js"
+      },
+      "require": {
+        "types": "./dist/git.d.cts",
+        "default": "./dist/git.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:runtimes": "node test/runtimes/node-cjs.cjs && node test/runtimes/node-esm.mjs && node test/runtimes/edge.mjs",
+    "bench": "npm run build && node bench/overhead.mjs",
+    "bench:check": "npm run build && node bench/overhead.mjs --check",
+    "lint:package": "publint && npm_config_dry_run=false attw --pack . --profile node16 && node scripts/check-pack.mjs",
+    "prepublishOnly": "npm run build && npm run lint:package",
+    "ci": "node scripts/ci.mjs"
+  },
+  "peerDependencies": {
+    "@anthropic-ai/sdk": ">=0.60.0",
+    "@google/genai": ">=1.0.0",
+    "openai": ">=5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/sdk": {
+      "optional": true
+    },
+    "@google/genai": {
+      "optional": true
+    },
+    "openai": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^0.128.0",
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@google/genai": "^2.24.0",
+    "@types/node": "^26.6.3",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "edge-runtime": "^4.0.1",
+    "openai": "^7.23.0",
+    "publint": "^0.3.24",
+    "tsup": "^8.5.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.2",
+    "yaml": "^2.9.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": false
+  }
+}
