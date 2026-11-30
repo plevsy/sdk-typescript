@@ -20,9 +20,13 @@
 #      all: its first version is published by hand, and trusted publishing
 #      is set up on it after.
 #   4. What npm lacks is published, in PACKAGES' order, with no provenance,
-#      and npm is read back to have it with these bytes. A re-run leaves what
-#      is there and publishes the rest.
+#      from the release's own URL and never a path: npm writes what it was
+#      given into the version's public record as _resolved and _from, and a
+#      path names the machine. npm is read back to have these bytes, and the
+#      record is held to npm-record-check.mjs's closed list. A re-run leaves
+#      what is there and publishes the rest.
 set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
 
 : "${TAG:?}" "${DRY_RUN:?}" "${REF:?}" "${REPO:?}" "${GH_TOKEN:?}"
 fail() { echo "npm-publish: $*" >&2; exit 1; }
@@ -87,13 +91,16 @@ step "4. out"
 for entry in "${publish[@]}"; do
   name=${entry% *}
   file=${entry#* }
+  url="${DOWNLOADS:-https://github.com}/$REPO/releases/download/$TAG/$file"
   if [ "$DRY_RUN" = true ]; then
-    npm publish "./$file" --access public --provenance=false --dry-run
-    echo "$name@$version: would be published"
+    npm publish "$url" --access public --provenance=false --dry-run
+    echo "$name@$version: would be published from $url"
     continue
   fi
-  npm publish "./$file" --access public --provenance=false
+  npm publish "$url" --access public --provenance=false
   [ "$(view "$name@$version" dist.integrity)" = "$(integrity "$file")" ] || fail "$name@$version is not on npm with these bytes after the publish"
-  echo "$name@$version: published"
+  node "$here/npm-record-check.mjs" --registry "${NPM_REGISTRY:-https://registry.npmjs.org}" --tarball "$file" --from "$url" --publisher github-actions ||
+    fail "$name@$version's record on npm holds a field outside the allowed list (above). Nothing more was published."
+  echo "$name@$version: published from $url"
 done
 echo "npm-publish: $TAG $([ "$DRY_RUN" = true ] && echo rehearsed || echo published)"
